@@ -185,6 +185,21 @@
   .share-btns [hidden]{display:none}
   .share-nota{font-size:.82rem;color:var(--suave);margin:10px 0 0}
 
+  /* ---------- Ganadores oficiales ---------- */
+  .ganadores-card{border:3px solid var(--dorado);background:linear-gradient(180deg,#fffaf0,#fff)}
+  .ganadores-card[hidden]{display:none}
+  .ganadores-card h2{color:var(--rojo);text-align:center}
+  .gan-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .gan-lista li{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:10px;
+    background:var(--crema);border-radius:14px;padding:8px 12px}
+  .gan-lista img{width:56px;height:56px;border-radius:10px;object-fit:cover;background:#fff}
+  .gan-lista small{display:block;color:var(--suave);font-weight:700;font-size:.82rem}
+  .gan-lista b{font-weight:800;line-height:1.2}
+  .gan-lista .num{font-family:"Baloo 2";font-weight:800;font-size:1.9rem;color:var(--rojo);min-width:2.2em;text-align:right}
+  .gan-lista .num.pend{color:#d8c7ae;font-size:1.4rem}
+  .gan-nota{text-align:center;font-size:.85rem;color:var(--suave);margin:10px 0 0}
+  #btnSorteo[hidden]{display:none}
+
   /* ---------- Toast y pie ---------- */
   .toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,150%);background:var(--tinta);
     color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;z-index:5;max-width:calc(100% - 32px);
@@ -225,6 +240,12 @@
     <p class="fecha-larga">📅 <span id="fechaLarga">…</span></p>
   </section>
 
+  <section class="card ganadores-card" id="cardGanadores" hidden aria-live="polite">
+    <h2>🏆 Ganadores del sorteo</h2>
+    <ol class="gan-lista" id="ganLista"></ol>
+    <p class="gan-nota">¡Felicidades! Los ganadores serán contactados para la entrega de su premio.</p>
+  </section>
+
   <div class="banner" id="bannerFin">🎉 ¡Todos los números vendidos! Gracias</div>
 
   <section class="card">
@@ -262,6 +283,7 @@
       <span class="aviso" id="aviso">⚠️ Sin conexión, mostrando los últimos datos.</span>
     </div>
     <button class="btn oro btn-imagen" id="btnImagen" type="button">📸 Crear imagen para compartir</button>
+    <a class="btn btn-imagen" id="btnSorteo" href="sorteo/" hidden>🎁 Ir al sorteo en vivo</a>
   </section>
 
   <section class="card">
@@ -420,6 +442,22 @@ const CONFIG = {
   $("premios").querySelectorAll("img.foto").forEach((im) => im.addEventListener("error", () => {
     im.nextElementSibling.hidden = false; im.remove();
   }));
+  // El acceso a la página del sorteo solo aparece en el enlace del organizador (/diego)
+  if (CLAVE === "diego") $("btnSorteo").hidden = false;
+
+  /* ---------- Ganadores oficiales (los registra el bot con /ganador) ---------- */
+  function pintarGanadores(lista) {
+    const g = Array.isArray(lista) ? lista.filter((x) => x && x.p >= 1 && x.p <= CONFIG.PREMIOS.length) : [];
+    $("cardGanadores").hidden = !g.length;
+    if (!g.length) return;
+    $("ganLista").innerHTML = CONFIG.PREMIOS.map((p, i) => {
+      const w = g.find((x) => +x.p === i + 1);
+      return `<li>${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : `<span style="font-size:2rem">${p.emoji}</span>`}` +
+        `<span><small>${i + 1}.° premio</small><b>${esc(p.texto)}</b></span>` +
+        `<span class="num${w ? "" : " pend"}">${w ? esc(w.n) : "…"}</span></li>`;
+    }).join("");
+  }
+
   if (GRUPO) {
     $("subtitulo").textContent = "6 premios · ¡Ayúdanos a sembrar alegría!";
     $("tituloTablero").textContent = `🎟️ Números del ${DESDE} al ${HASTA}`;
@@ -801,7 +839,8 @@ const CONFIG = {
       extra.set(n, Math.random() < .7 ? "PAGADO" : "RESERVADO");
     }
     const numeros = base.concat([...extra]).map(([n, e]) => ({ n, e }));
-    return { actualizado: new Date().toISOString(), fechaSorteo: CONFIG.FECHA_SORTEO, numeros };
+    return { actualizado: new Date().toISOString(), fechaSorteo: CONFIG.FECHA_SORTEO, numeros,
+      ganadores: [{ p: 6, n: 210 }, { p: 5, n: 2 }] };
   }
   let demoState = null;
 
@@ -814,6 +853,7 @@ const CONFIG = {
       else d = await jsonp(CONFIG.API_URL, 15000);
       if (!d || !Array.isArray(d.numeros)) throw new Error("respuesta inválida");
 
+      pintarGanadores(d.ganadores);
       const f = new Date(d.fechaSorteo || CONFIG.FECHA_SORTEO);
       if (!isNaN(f)) { fechaSorteo = f; tic(); }
       const m = new Map();
