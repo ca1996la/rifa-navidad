@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gran Sorteo · Rifa Sembrando Sonrisas 🎄</title>
+<title>Sembrando Sonrisas 🎄</title>
 <meta name="robots" content="noindex">
 <!-- Página del sorteo en vivo: toma los números PAGADOS de la hoja VENTAS. Ensayo: ?demo=1 -->
 
@@ -120,14 +120,14 @@
 <canvas id="confeti"></canvas>
 
 <header>
-  <span class="chip">RIFA NAVIDEÑA 2026</span>
-  <h1 class="baloo">🎄 Gran Sorteo · Sembrando <span>Sonrisas</span></h1>
-  <p id="sub">Cargando números participantes…</p>
+  <span class="chip">NAVIDAD 2026</span>
+  <h1 class="baloo">🎄 Sembrando <span>Sonrisas</span></h1>
+  <p id="sub">Cargando números…</p>
 </header>
 
 <main>
   <section class="premio" aria-live="polite">
-    <span class="pos baloo" id="premioPos">6.° premio</span>
+    <span class="pos baloo" id="premioPos">Opción 6</span>
     <img id="premioImg" src="" alt="">
     <h2 class="baloo" id="premioTxt">…</h2>
   </section>
@@ -135,22 +135,22 @@
   <section class="centro">
     <div class="bola" id="bola"><b id="numero">?</b></div>
     <div class="mensaje" id="mensaje" aria-live="assertive"></div>
-    <button class="btn" type="button" id="btnSortear" disabled>🎲 Sortear</button>
+    <button class="btn" type="button" id="btnSortear" disabled>🎲 Girar</button>
   </section>
 
   <section class="ganadores">
-    <h3 class="baloo">🏆 Ganadores</h3>
+    <h3 class="baloo">📝 Respuestas</h3>
     <ol id="lista"></ol>
   </section>
 </main>
 
 <section class="numeros">
-  <p id="tituloNums">Números que participan</p>
+  <p id="tituloNums">Números</p>
   <div class="chips" id="chips"></div>
 </section>
 
 <div class="estado" id="estado" hidden></div>
-<div class="ayuda">Espacio: sortear · M: sonido · R: reiniciar</div>
+<div class="ayuda">Espacio: girar · M: sonido · R: reiniciar</div>
 
 <script>
 /* ======================= CONFIGURACIÓN ======================= */
@@ -160,10 +160,10 @@ const CONFIG = {
   PREMIOS: [
     { texto: "Calculadora científica", img: "../img/premio1.jpg" },
     { texto: "Parlante Bluetooth pequeño", img: "../img/premio2.jpg" },
-    { texto: "Vale por un ceviche mixto (S/ 75)", img: "../img/premio3.jpg" },
+    { texto: "Ceviche mixto", img: "../img/premio3.jpg" },
     { texto: "Cargador portátil de batería", img: "../img/premio4.jpg" },
     { texto: "Audífonos inalámbricos", img: "../img/premio5.jpg" },
-    { texto: "Cena romántica para dos en un chifa con vino 🍷", img: "../img/premio6.jpg" }
+    { texto: "Cena para dos en un chifa", img: "../img/premio6.jpg" }
   ],
   // Orden del sorteo (posición del premio): del 6.° al 1.° para dejar lo mejor al final
   ORDEN: [6, 5, 4, 3, 2, 1],
@@ -233,32 +233,32 @@ const CONFIG = {
     $("lista").innerHTML = CONFIG.ORDEN.slice().sort((a, b) => a - b).map((pos) => {
       const g = ganadores.find((x) => x.premio === pos), p = premio(pos);
       const cls = g ? "ok" : (pos === siguiente() ? "ahora" : "");
-      return `<li class="${cls}"><img src="${p.img}" alt=""><span>${pos}.° ${p.texto.replace(/ 🍷$/, "")}</span><span class="n">${g ? g.n : "—"}</span></li>`;
+      return `<li class="${cls}"><img src="${p.img}" alt=""><span>${pos}. ${p.texto}</span><span class="n">${g ? g.n : "—"}</span></li>`;
     }).join("");
   }
   function pintarPremio() {
     const pos = siguiente();
     if (!pos) {
-      $("premioPos").textContent = "¡Sorteo terminado!";
-      const p = premio(1); $("premioImg").src = p.img; $("premioTxt").textContent = "¡Gracias a todos por participar! ❤️";
+      $("premioPos").textContent = "¡Terminamos!";
+      const p = premio(1); $("premioImg").src = p.img; $("premioTxt").textContent = "¡Gracias a todos! ❤️";
       return;
     }
     const p = premio(pos);
-    $("premioPos").textContent = `${pos}.° premio`;
+    $("premioPos").textContent = `Opción ${pos}`;
     $("premioImg").src = p.img; $("premioImg").alt = p.texto;
     $("premioTxt").textContent = p.texto;
   }
   function pintarTodo() {
     pintarChips(); pintarLista(); pintarPremio();
     const pos = siguiente();
-    $("sub").textContent = `${participantes.length} números participan · ${restantes().length} en la tómbola` + (DEMO ? " (prueba)" : "");
-    $("tituloNums").textContent = `Números que participan (${participantes.length})`;
+    $("sub").textContent = `${participantes.length} números · ${restantes().length} por salir` + (DEMO ? " (prueba)" : "");
+    $("tituloNums").textContent = `Números (${participantes.length})`;
     $("btnSortear").hidden = !pos;
     $("btnSortear").disabled = !pos || girando || !restantes().length;
-    if (pos) $("btnSortear").textContent = `🎲 Sortear ${pos}.° premio`;
+    if (pos) $("btnSortear").textContent = `🎲 Girar · Opción ${pos}`;
     if (!pos && !girando) {
       $("bola").classList.remove("gira");
-      $("mensaje").innerHTML = "🎉 ¡Felicidades a todos los ganadores!<small>Rifa Sembrando Sonrisas · Navidad 2026</small>";
+      $("mensaje").innerHTML = "🎉 ¡Gracias a todos!<small>Sembrando Sonrisas · Navidad 2026</small>";
     }
   }
 
@@ -289,7 +289,7 @@ const CONFIG = {
     const ganador = pool[azar(pool.length)];   // se decide aquí, con azar criptográfico
     $("btnSortear").disabled = true;
     $("bola").classList.remove("gano"); $("bola").classList.add("gira");
-    $("mensaje").innerHTML = `Sorteando el ${pos}.° premio…<small>${premio(pos).texto}</small>`;
+    $("mensaje").innerHTML = `Girando…<small>Opción ${pos} · ${premio(pos).texto}</small>`;
 
     // Los números pasan rápido y se van frenando hasta el ganador
     const pasos = []; let t = 0, d = 45;
@@ -310,18 +310,18 @@ const CONFIG = {
     guardar();
     girando = false;
     $("bola").classList.remove("gira"); $("bola").classList.add("gano");
-    $("mensaje").innerHTML = `🎉 ¡Número ${n}!<small>Gana: ${pos}.° premio · ${premio(pos).texto}</small>`;
+    $("mensaje").innerHTML = `🎉 ¡Número ${n}!<small>Opción ${pos} · ${premio(pos).texto}</small>`;
     if (chip) { chip.classList.remove("on"); }
     fanfarria(); confeti();
     // Se actualiza el resto, pero el mensaje del ganador queda a la vista
     const msg = $("mensaje").innerHTML;
     pintarChips(); pintarLista();   // el recuadro del premio sigue mostrando el que se acaba de ganar
-    $("sub").textContent = `${participantes.length} números participan · ${restantes().length} en la tómbola` + (DEMO ? " (prueba)" : "");
+    $("sub").textContent = `${participantes.length} números · ${restantes().length} por salir` + (DEMO ? " (prueba)" : "");
     const sig = siguiente();
     $("btnSortear").hidden = !sig; $("btnSortear").disabled = !sig;
-    if (sig) $("btnSortear").textContent = `🎲 Sortear ${sig}.° premio`;
+    if (sig) $("btnSortear").textContent = `🎲 Girar · Opción ${sig}`;
     $("mensaje").innerHTML = msg;
-    if (!sig) setTimeout(() => { $("bola").classList.remove("gano"); pintarTodo(); $("numero").textContent = "🎁"; }, 9000);
+    if (!sig) setTimeout(() => { $("bola").classList.remove("gano"); pintarTodo(); $("numero").textContent = "✅"; }, 9000);
   }
 
   /* ---------- Confeti ---------- */
@@ -385,18 +385,18 @@ const CONFIG = {
       if (ganadores.length) {
         const u = ganadores[ganadores.length - 1];
         $("numero").textContent = u.n;
-        if (siguiente()) $("mensaje").innerHTML = `Último ganador: N.º ${u.n}<small>${u.premio}.° premio · ${premio(u.premio).texto}</small>`;
+        if (siguiente()) $("mensaje").innerHTML = `Último número: ${u.n}<small>Opción ${u.premio} · ${premio(u.premio).texto}</small>`;
       }
       return;
     }
-    aviso("Cargando números pagados…");
+    aviso("Cargando números…");
     try {
       participantes = await cargarNumeros();
       if (!participantes.length) throw new Error("no hay números pagados");
       ganadores = [];
       $("estado").hidden = true;
       pintarTodo();
-      $("mensaje").innerHTML = "¡Mucha suerte a todos! 🍀<small>Presiona el botón para empezar</small>";
+      $("mensaje").innerHTML = "¡Suerte a todos! 🍀<small>Presiona el botón para empezar</small>";
     } catch (e) {
       aviso("⚠️ No se pudieron cargar los números. Revisa el internet y recarga la página (F5).");
     }
