@@ -412,6 +412,13 @@ const CONFIG = {
       // Sorteo ya empezado (hay al menos un ganador): se mantiene la misma lista y los ganadores.
       // Si todavía no hay ganadores, siempre se vuelven a leer los pagados de la hoja.
       participantes = g.participantes; ganadores = g.ganadores || []; descartados = g.descartados || [];
+      // Si la última opción con intentos salió con un solo giro (versión anterior de la página),
+      // ese resultado se deshace: el número vuelve a participar y la opción empieza en el intento 1.
+      const ult = ganadores[ganadores.length - 1];
+      if (ult && totalIntentos(ult.premio) > 1 &&
+          descartados.filter((d) => d.premio === ult.premio).length < totalIntentos(ult.premio) - 1) {
+        ganadores.pop(); guardar();
+      }
       pintarTodo();
       const pos = siguiente();
       if (pos && intentoActual(pos) > 1) {
