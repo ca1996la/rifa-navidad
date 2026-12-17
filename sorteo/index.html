@@ -59,6 +59,7 @@
   .bola.gira b{color:var(--tinta);filter:blur(.4px)}
   .bola.gano{animation:latido 1.1s ease-in-out infinite}
   .bola.gano b{color:var(--rojo)}
+  .bola.desc b{color:#9a8f86;text-decoration:line-through;text-decoration-thickness:.6vmin}
   @keyframes latido{50%{transform:scale(1.06);box-shadow:0 0 0 1.4vmin var(--dorado),0 0 0 4vmin rgba(246,215,125,.55),0 0 9vmin rgba(246,215,125,.8)}}
   .mensaje{min-height:2.6em;margin:3vmin 0 1.6vmin;font-weight:800;font-size:clamp(16px,2.6vmin + .5vw,46px);line-height:1.2}
   .mensaje small{display:block;font-size:.6em;opacity:.85;font-weight:700}
@@ -81,6 +82,8 @@
   .ganadores li.ok{opacity:1;background:rgba(226,167,46,.22)}
   .ganadores li.ok .n{color:var(--dorado-cl)}
   .ganadores li.ahora{opacity:1;outline:2px dashed var(--dorado-cl)}
+  .ganadores li em{display:block;font-style:normal;font-size:.8em;opacity:.75}
+  .ganadores li em s{margin-right:.4em}
 
   /* Números participantes */
   .numeros{position:relative;z-index:1;padding:.4vh 2.5vw 1.4vh;text-align:center}
@@ -167,7 +170,11 @@ const CONFIG = {
   ],
   // Orden del sorteo (posición del premio): del 6.° al 1.° para dejar lo mejor al final
   ORDEN: [6, 5, 4, 3, 2, 1],
-  GIRO_MS: 7000   // cuánto dura el giro antes de mostrar el ganador
+  GIRO_MS: 7000,  // cuánto dura el giro antes de mostrar el ganador
+  // Intentos: en las opciones 4, 3, 2 y 1 se gira 3 veces; el 1.° y el 2.° quedan fuera de todo
+  // y el 3.° número se queda con la opción. Las opciones 6 y 5 se giran una sola vez.
+  INTENTOS: 3,
+  INTENTOS_HASTA: 4   // se aplica de la opción 4 hacia abajo (4, 3, 2 y 1)
 };
 /* ============================================================= */
 
@@ -179,11 +186,12 @@ const CONFIG = {
 
   let participantes = [];   // números pagados (congelados al empezar)
   let ganadores = [];       // [{ premio: 6, n: 123 }]
+  let descartados = [];     // [{ premio: 6, n: 45 }] números que salieron en intentos 1 y 2 (quedan fuera)
   let girando = false, sonido = true;
 
   /* ---------- Guardado local (si se recarga la página no se pierde nada) ---------- */
   function guardar() {
-    try { localStorage.setItem(CLAVE, JSON.stringify({ participantes, ganadores })); } catch (e) {}
+    try { localStorage.setItem(CLAVE, JSON.stringify({ participantes, ganadores, descartados })); } catch (e) {}
   }
   function leerGuardado() {
     try { const d = JSON.parse(localStorage.getItem(CLAVE) || "null"); if (d && Array.isArray(d.participantes)) return d; } catch (e) {}
@@ -221,19 +229,24 @@ const CONFIG = {
   }
 
   /* ---------- Pantalla ---------- */
-  const restantes = () => participantes.filter((n) => !ganadores.some((g) => g.n === n));
+  const fuera = (n) => ganadores.some((g) => g.n === n) || descartados.some((d) => d.n === n);
+  const restantes = () => participantes.filter((n) => !fuera(n));
+  const totalIntentos = (pos) => pos <= CONFIG.INTENTOS_HASTA ? CONFIG.INTENTOS : 1;
+  const intentoActual = (pos) => descartados.filter((d) => d.premio === pos).length + 1;
+  const textoBoton = (pos) => `🎲 Girar · Opción ${pos}` + (totalIntentos(pos) > 1 ? ` · ${intentoActual(pos)}/${totalIntentos(pos)}` : "");
   const siguiente = () => CONFIG.ORDEN[ganadores.length];   // posición del premio que toca
   const premio = (pos) => CONFIG.PREMIOS[pos - 1];
 
   function pintarChips() {
     $("chips").innerHTML = participantes.map((n) =>
-      `<span id="c${n}"${ganadores.some((g) => g.n === n) ? ' class="fuera"' : ""}>${n}</span>`).join("");
+      `<span id="c${n}"${fuera(n) ? ' class="fuera"' : ""}>${n}</span>`).join("");
   }
+  const ds = (pos) => { const l = descartados.filter((d) => d.premio === pos); return l.length ? `<em>✗ ${l.map((d) => `<s>${d.n}</s>`).join("")}</em>` : ""; };
   function pintarLista() {
     $("lista").innerHTML = CONFIG.ORDEN.slice().sort((a, b) => a - b).map((pos) => {
       const g = ganadores.find((x) => x.premio === pos), p = premio(pos);
       const cls = g ? "ok" : (pos === siguiente() ? "ahora" : "");
-      return `<li class="${cls}"><img src="${p.img}" alt=""><span>${pos}. ${p.texto}</span><span class="n">${g ? g.n : "—"}</span></li>`;
+      return `<li class="${cls}"><img src="${p.img}" alt=""><span>${pos}. ${p.texto}${ds(pos)}</span><span class="n">${g ? g.n : "—"}</span></li>`;
     }).join("");
   }
   function pintarPremio() {
@@ -255,7 +268,7 @@ const CONFIG = {
     $("tituloNums").textContent = `Números (${participantes.length})`;
     $("btnSortear").hidden = !pos;
     $("btnSortear").disabled = !pos || girando || !restantes().length;
-    if (pos) $("btnSortear").textContent = `🎲 Girar · Opción ${pos}`;
+    if (pos) $("btnSortear").textContent = textoBoton(pos);
     if (!pos && !girando) {
       $("bola").classList.remove("gira");
       $("mensaje").innerHTML = "🎉 ¡Gracias a todos!<small>Sembrando Sonrisas · Navidad 2026</small>";
@@ -288,8 +301,11 @@ const CONFIG = {
     pintarPremio(); pintarLista();
     const ganador = pool[azar(pool.length)];   // se decide aquí, con azar criptográfico
     $("btnSortear").disabled = true;
-    $("bola").classList.remove("gano"); $("bola").classList.add("gira");
-    $("mensaje").innerHTML = `Girando…<small>Opción ${pos} · ${premio(pos).texto}</small>`;
+    const k = intentoActual(pos), tot = totalIntentos(pos);
+    $("bola").classList.remove("gano", "desc"); $("bola").classList.add("gira");
+    $("mensaje").innerHTML = tot > 1
+      ? `Girando… intento ${k} de ${tot}<small>${k < tot ? "Este número queda fuera" : "¡Este número se queda con la opción " + pos + "!"}</small>`
+      : `Girando…<small>Opción ${pos} · ${premio(pos).texto}</small>`;
 
     // Los números pasan rápido y se van frenando hasta el ganador
     const pasos = []; let t = 0, d = 45;
@@ -302,14 +318,29 @@ const CONFIG = {
       if (marcado) marcado.classList.remove("on");
       marcado = document.getElementById("c" + n); if (marcado) marcado.classList.add("on");
       tono(ultimo ? 880 : 420 + (i % 2) * 60, .05, "square", .035);
-      if (ultimo) setTimeout(() => revelar(pos, ganador, marcado), 250);
+      if (ultimo) setTimeout(() => (k < tot ? descartar(pos, ganador, marcado, k, tot) : revelar(pos, ganador, marcado)), 250);
     }, ms));
+  }
+  function descartar(pos, n, chip, k, tot) {
+    descartados.push({ premio: pos, n });
+    guardar();
+    girando = false;
+    $("bola").classList.remove("gira"); $("bola").classList.add("desc");
+    if (chip) chip.classList.remove("on");
+    tono(260, .35, "sawtooth", .06); setTimeout(() => tono(196, .5, "sawtooth", .06), 220);
+    pintarChips(); pintarLista();
+    $("sub").textContent = `${participantes.length} números · ${restantes().length} por salir` + (DEMO ? " (prueba)" : "");
+    $("btnSortear").disabled = !restantes().length;
+    $("btnSortear").textContent = textoBoton(pos);
+    const falta = tot - k;
+    $("mensaje").innerHTML = `❌ ${n} queda fuera<small>Intento ${k} de ${tot} · ` +
+      (falta === 1 ? "¡el siguiente número se queda con la opción!" : `faltan ${falta} giros`) + "</small>";
   }
   function revelar(pos, n, chip) {
     ganadores.push({ premio: pos, n });
     guardar();
     girando = false;
-    $("bola").classList.remove("gira"); $("bola").classList.add("gano");
+    $("bola").classList.remove("gira", "desc"); $("bola").classList.add("gano");
     $("mensaje").innerHTML = `🎉 ¡Número ${n}!<small>Opción ${pos} · ${premio(pos).texto}</small>`;
     if (chip) { chip.classList.remove("on"); }
     fanfarria(); confeti();
@@ -319,7 +350,7 @@ const CONFIG = {
     $("sub").textContent = `${participantes.length} números · ${restantes().length} por salir` + (DEMO ? " (prueba)" : "");
     const sig = siguiente();
     $("btnSortear").hidden = !sig; $("btnSortear").disabled = !sig;
-    if (sig) $("btnSortear").textContent = `🎲 Girar · Opción ${sig}`;
+    if (sig) $("btnSortear").textContent = textoBoton(sig);
     $("mensaje").innerHTML = msg;
     if (!sig) setTimeout(() => { $("bola").classList.remove("gano"); pintarTodo(); $("numero").textContent = "✅"; }, 9000);
   }
@@ -377,12 +408,17 @@ const CONFIG = {
   /* ---------- Inicio ---------- */
   async function iniciar() {
     const g = leerGuardado();
-    if (g && g.participantes.length && g.ganadores && g.ganadores.length) {
+    if (g && g.participantes.length && ((g.ganadores && g.ganadores.length) || (g.descartados && g.descartados.length))) {
       // Sorteo ya empezado (hay al menos un ganador): se mantiene la misma lista y los ganadores.
       // Si todavía no hay ganadores, siempre se vuelven a leer los pagados de la hoja.
-      participantes = g.participantes; ganadores = g.ganadores || [];
+      participantes = g.participantes; ganadores = g.ganadores || []; descartados = g.descartados || [];
       pintarTodo();
-      if (ganadores.length) {
+      const pos = siguiente();
+      if (pos && intentoActual(pos) > 1) {
+        const u = descartados[descartados.length - 1];
+        $("numero").textContent = u.n; $("bola").classList.add("desc");
+        $("mensaje").innerHTML = `❌ ${u.n} quedó fuera<small>Opción ${pos} · sigue el intento ${intentoActual(pos)} de ${totalIntentos(pos)}</small>`;
+      } else if (ganadores.length) {
         const u = ganadores[ganadores.length - 1];
         $("numero").textContent = u.n;
         if (siguiente()) $("mensaje").innerHTML = `Último número: ${u.n}<small>Opción ${u.premio} · ${premio(u.premio).texto}</small>`;
@@ -393,7 +429,7 @@ const CONFIG = {
     try {
       participantes = await cargarNumeros();
       if (!participantes.length) throw new Error("no hay números pagados");
-      ganadores = [];
+      ganadores = []; descartados = [];
       $("estado").hidden = true;
       pintarTodo();
       $("mensaje").innerHTML = "¡Suerte a todos! 🍀<small>Presiona el botón para empezar</small>";
